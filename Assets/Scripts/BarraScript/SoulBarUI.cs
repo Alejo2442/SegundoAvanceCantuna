@@ -7,7 +7,7 @@ public class SoulBarUI : MonoBehaviour
     [SerializeField] private Image fillImage;
 
     [Header("Ajustes de Nivel")]
-    [SerializeField] private int almasParaNivelMax = 30; // El máximo que definiste
+    [SerializeField] private int almasParaNivelMax = 90; // El mï¿½ximo que definiste
 
     private void Start()
     {
@@ -15,7 +15,7 @@ public class SoulBarUI : MonoBehaviour
         if (SoulManager.Instance != null)
         {
             SoulManager.Instance.OnSoulsChanged += ActualizarBarra;
-            // Actualización inicial
+            // Actualizaciï¿½n inicial
             ActualizarBarra(SoulManager.Instance.currentSouls);
         }
     }

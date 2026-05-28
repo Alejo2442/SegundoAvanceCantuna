@@ -71,10 +71,43 @@ public class PlayerController : MonoBehaviour
         // (Click Izquierdo) Mientras se mantiene, seguir al mouse.
         if (Input.GetMouseButton(0))
         {
-            isMoving = true;
-            targetPosition = mouseWorld;
-            hasMoveTarget = true;
-            UpdateFacing(targetPosition - myRigidBody.position);
+            bool teleported = false;
+
+            // Al primer frame del click: buscar TeletransportMark cerca del cursor
+            if (Input.GetMouseButtonDown(0))
+            {
+                Collider2D[] hits = Physics2D.OverlapCircleAll(mouseWorld, 0.6f);
+                TeletransportMark nearest = null;
+                float nearestDist = float.MaxValue;
+
+                foreach (var col in hits)
+                {
+                    TeletransportMark mark = col.GetComponent<TeletransportMark>();
+                    if (mark != null)
+                    {
+                        float d = Vector2.Distance(mouseWorld, col.transform.position);
+                        if (d < nearestDist)
+                        {
+                            nearestDist = d;
+                            nearest = mark;
+                        }
+                    }
+                }
+
+                if (nearest != null)
+                {
+                    TeleportTo(nearest.transform.position);
+                    teleported = true;
+                }
+            }
+
+            if (!teleported)
+            {
+                isMoving = true;
+                targetPosition = mouseWorld;
+                hasMoveTarget = true;
+                UpdateFacing(targetPosition - myRigidBody.position);
+            }
         }
         else
         {
@@ -90,16 +123,18 @@ public class PlayerController : MonoBehaviour
             GameObject spawnPoint = facingLeft ? SpawnLeft : SpawnRight;
             Vector2 spawnPosition = spawnPoint.transform.position;
 
-            GameObject attackObj = Instantiate(
-                brick,
-                spawnPosition,
-                Quaternion.identity
-            );
+            int shots  = WeaponStats.Instance != null ? WeaponStats.Instance.multishot : 1;
+            float spread = 15f; // grados entre cada proyectil del abanico
 
-            Brick brickScript = attackObj.GetComponent<Brick>();
-            if (brickScript != null)
+            for (int i = 0; i < shots; i++)
             {
-                brickScript.Initialize(directionToMouse);
+                float angleOffset  = (i - (shots - 1) / 2f) * spread;
+                Vector2 shotDir    = RotateVector(directionToMouse, angleOffset);
+
+                GameObject attackObj = Instantiate(brick, spawnPosition, Quaternion.identity);
+                Brick brickScript    = attackObj.GetComponent<Brick>();
+                if (brickScript != null)
+                    brickScript.Initialize(shotDir);
             }
         }
 
@@ -179,6 +214,14 @@ public class PlayerController : MonoBehaviour
         }
 
         myRigidBody.MovePosition(desiredNextPosition);
+    }
+
+    private Vector2 RotateVector(Vector2 v, float degrees)
+    {
+        float rad = degrees * Mathf.Deg2Rad;
+        float cos = Mathf.Cos(rad);
+        float sin = Mathf.Sin(rad);
+        return new Vector2(cos * v.x - sin * v.y, sin * v.x + cos * v.y);
     }
 
     private void UpdateFacing(Vector2 direction)

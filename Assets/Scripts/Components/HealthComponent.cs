@@ -34,6 +34,10 @@ public class HealthComponent : MonoBehaviour
 
         currentHealth = Mathf.Clamp(currentHealth - amount, 0, maxHealth);
 
+        // Flash rojo si es el jugador
+        if (gameObject.CompareTag("Player") && DamageFlash.Instance != null)
+            DamageFlash.Instance.Flash();
+
         if (currentHealth <= 0)
         {
             if (deathSpawnPrefab != null)
@@ -42,7 +46,7 @@ public class HealthComponent : MonoBehaviour
             }
 
             if (gameObject.CompareTag("Player"))
-            {               // Aquí puedes agregar lógica adicional para el jugador, como mostrar una pantalla de Game Over
+            {
                 SceneManager.LoadScene(0);
             }
             Destroy(gameObject);

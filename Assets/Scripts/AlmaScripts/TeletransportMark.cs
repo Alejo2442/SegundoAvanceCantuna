@@ -32,16 +32,6 @@ public class TeletransportMark : MonoBehaviour
         animator.Play(0, 0, Random.value); // Iniciar animación en un punto aleatorio
     }
 
-    private void OnMouseDown()
-    {
-        if (playerController == null)
-        {
-            return;
-        }
-
-        playerController.TeleportTo(transform.position);
-    }
-
     private void Update()
     {
         if (playerTransform == null)

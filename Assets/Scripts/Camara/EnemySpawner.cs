@@ -2,90 +2,76 @@ using UnityEngine;
 
 public class EnemySpawner : MonoBehaviour
 {
-    [Header("Configuración de Spawn")]
+    [Header("Prefab del enemigo")]
     public GameObject enemyPrefab;
-    public float spawnInterval = 2f;
-    public Vector2 spawnAreaSize = new Vector2(10, 10);
 
-    [Header("Seguridad (Anti-Camp)")]
-    public float minSpawnDistance = 4f; // Los enemigos no saldrán a menos de esta distancia
-    private Transform playerTransform;
+    [Header("Dificultad por tiempo")]
+    [SerializeField] private float baseSpawnInterval = 1f;
+    [SerializeField] private float minSpawnInterval = 0.1f;
+    [SerializeField] private float spawnIntervalReduction = 0.05f;
+    [SerializeField] private int   baseEnemiesPerBatch = 8;
+    [SerializeField] private float enemyGrowthRate = 0.1f;
 
-    private float timer;
+    [Header("Spawn en bordes de cÃ¡mara")]
+    [SerializeField] private float spawnMargin = 1f;
+
+    [Header("LÃ­mite de enemigos")]
+    [SerializeField] private int maxEnemies = 1000;
+
+    private float gameTime   = 0f;
+    private float spawnTimer = 0f;
+    private Camera mainCamera;
 
     void Start()
     {
-        // Buscamos al protagonista. ¡RECUERDA ponerle el Tag "Player" en el Inspector!
-        GameObject player = GameObject.FindWithTag("Player");
-        if (player != null)
-        {
-            playerTransform = player.transform;
-        }
-        else
-        {
-            Debug.LogWarning("¡Ojo! No encontré al protagonista. Revisa si tiene el Tag 'Player'.");
-        }
+        mainCamera = Camera.main;
     }
 
     void Update()
     {
-        timer += Time.deltaTime;
+        gameTime   += Time.deltaTime;
+        spawnTimer += Time.deltaTime;
 
-        if (timer >= spawnInterval)
+        float interval = Mathf.Max(minSpawnInterval, baseSpawnInterval - gameTime * spawnIntervalReduction);
+
+        if (spawnTimer >= interval)
         {
-            SpawnEnemy();
-            timer = 0;
+            spawnTimer = 0f;
+            int batch = baseEnemiesPerBatch + Mathf.FloorToInt(gameTime * enemyGrowthRate);
+            for (int i = 0; i < batch; i++)
+                SpawnEnemy();
         }
     }
 
     void SpawnEnemy()
     {
-        Vector3 spawnPos = Vector3.zero;
-        bool positionValid = false;
-        int attempts = 0;
-        int maxAttempts = 60; // Límite de intentos para no congelar el juego
+        if (GameObject.FindGameObjectsWithTag("Enemy").Length >= maxEnemies) return;
+        if (mainCamera == null) { mainCamera = Camera.main; return; }
 
-        // Si no hay jugador en escena, spawnea en cualquier lado
-        if (playerTransform == null)
-        {
-            spawnPos = GetRandomPosition();
-        }
-        else
-        {
-            // Intentamos buscar una posición que esté lejos del jugador
-            while (!positionValid && attempts < maxAttempts)
-            {
-                spawnPos = GetRandomPosition();
-
-                if (Vector2.Distance(spawnPos, playerTransform.position) >= minSpawnDistance)
-                {
-                    positionValid = true;
-                }
-                attempts++;
-            }
-        }
-
-        Instantiate(enemyPrefab, spawnPos, Quaternion.identity);
+        Instantiate(enemyPrefab, GetCameraEdgePosition(), Quaternion.identity);
     }
 
-    // Función auxiliar para calcular la posición aleatoria
-    Vector3 GetRandomPosition()
+    Vector3 GetCameraEdgePosition()
     {
-        float randomX = Random.Range(-spawnAreaSize.x / 2, spawnAreaSize.x / 2);
-        float randomY = Random.Range(-spawnAreaSize.y / 2, spawnAreaSize.y / 2);
-        return transform.position + new Vector3(randomX, randomY, 0);
+        float camH   = mainCamera.orthographicSize + spawnMargin;
+        float camW   = mainCamera.orthographicSize * mainCamera.aspect + spawnMargin;
+        Vector3 camPos = mainCamera.transform.position;
+
+        switch (Random.Range(0, 4))
+        {
+            case 0: return new Vector3(Random.Range(camPos.x - camW, camPos.x + camW), camPos.y + camH, 0);
+            case 1: return new Vector3(Random.Range(camPos.x - camW, camPos.x + camW), camPos.y - camH, 0);
+            case 2: return new Vector3(camPos.x - camW, Random.Range(camPos.y - camH, camPos.y + camH), 0);
+            default: return new Vector3(camPos.x + camW, Random.Range(camPos.y - camH, camPos.y + camH), 0);
+        }
     }
 
     void OnDrawGizmosSelected()
     {
+        if (Camera.main == null) return;
+        float camH = Camera.main.orthographicSize + spawnMargin;
+        float camW = Camera.main.orthographicSize * Camera.main.aspect + spawnMargin;
         Gizmos.color = Color.green;
-        Gizmos.DrawWireCube(transform.position, new Vector3(spawnAreaSize.x, spawnAreaSize.y, 0));
-
-        // Dibujamos un círculo rojo alrededor del jugador para ver la zona segura en el Editor
-        if (playerTransform != null)
-        {
-            Gizmos.color = Color.red;
-            Gizmos.DrawWireSphere(playerTransform.position, minSpawnDistance);
-        }
+        Gizmos.DrawWireCube(Camera.main.transform.position, new Vector3(camW * 2, camH * 2, 0));
     }
 }
